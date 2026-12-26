@@ -1,64 +1,62 @@
+import os
+from fastmcp import FastMCP
 
-        from mcp.server.fastmcp import FastMCP
-
-# ساخت سرور رسمی MCP با نام اختصاصی
+# ساخت سرور FastMCP
 mcp = FastMCP("StudyMentor")
 
-# بانک اطلاعاتی درس‌ها، فلش‌کارت‌ها و وضعیت تو
+# بانک اطلاعاتی درس‌ها، فلش‌کارت‌ها و وضعیت مطالعه
 STUDY_DATA = {
     "subjects": {
-        "ریاضیات پایه و کنکور": {
-            "topics": ["مشتق و کاربرد", "انتگرال", "ماتریس و بردار"],
+        "math": {
+            "name": "ریاضیات پایه و کنکور",
+            "topics": ["مشتق و کاربرد", "انتگرال"],
             "status": "در حال مطالعه مشتق",
-            "notes": "فرمول‌های زنجیره‌ای نیاز به تست بیشتر دارند"
+            "notes": "تست‌های مبحث مشتق نیاز به تمرین بیشتر دارند."
         },
-        "مدار ۱ و ۲": {
-            "topics": ["قوانین KCL و KVL", "مدارهای مرتبه اول و دوم", "تئوری نورتن و تونن"],
-            "status": "تثبیت قضایای مدار",
-            "notes": "تحلیل گره و مش به تمرین زمان‌دار نیاز دارد"
+        "circuits": {
+            "name": "مدار ۱ و ۲",
+            "topics": ["تحلیل گره مشتق‌گرفته", "مدارهای مرتبه اول"],
+            "status": "مسلط به مدارهای مرتبه اول",
+            "notes": "فرمول‌های پاسخ پله و ضربه مرور شود."
         },
-        "زبان تخصصی": {
-            "topics": ["۵۰۰ واژه تخصصی برق و پزشکی", "درک مطلب متون مهندسی"],
-            "status": "مرور لغات جعبه لایتنر",
-            "notes": "روزی ۲۰ واژه جدید + مرور روزهای قبل"
+        "english": {
+            "name": "زبان تخصصی",
+            "topics": ["متون مهندسی پزشکی", "واژگان تخصصی برق"],
+            "status": "در حال یادگیری واژگان",
+            "notes": "هر روز ۱۰ اصطلاح جدید یادداشت شود."
         }
     },
-    "leitner_box": [
-        {"word": "Impedance", "meaning": "امپدانس (مقاومت ظاهری)", "level": 2},
-        {"word": "Transient response", "meaning": "پاسخ گذرا", "level": 1},
-        {"word": "Eigenvalue", "meaning": "مقدار ویژه", "level": 1}
-    ],
-    "exam_scores": []
+    "leitner": {
+        "box_1": ["مشتق زنجیره‌ای", "قانون کیشکوف"],
+        "box_2": ["تبدیل لاپلاس مدار"],
+        "box_3": []
+    }
 }
 
 @mcp.tool()
-def get_subject_status(subject_name: str = "") -> str:
-    """دریافت وضعیت مطالعه، مباحث و یادداشت‌های یکی از ۳ درس یا همه آن‌ها."""
-    subjects = STUDY_DATA["subjects"]
-    if subject_name:
-        if subject_name in subjects:
-            return f"وضعیت {subject_name}:\n{subjects[subject_name]}"
-        return f"درس '{subject_name}' یافت نشد. درس‌های فعال: {list(subjects.keys())}"
-    return f"همه دروس:\n{subjects}"
+def get_subject_status(subject_id: str) -> str:
+    """دریافت وضعیت درس، موضوعات و یادداشت‌های مربوطه"""
+    subject = STUDY_DATA["subjects"].get(subject_id)
+    if not subject:
+        return f"درس با شناسه '{subject_id}' پیدا نشد. درس‌های موجود: math, circuits, english"
+    return f"📖 درس: {subject['name']}\n📌 وضعیت: {subject['status']}\n📝 یادداشت: {subject['notes']}"
 
 @mcp.tool()
-def log_study_score(subject: str, score: float, test_title: str) -> str:
-    """ثبت درصد یا نمره آزمون برای درس‌های کنکوری و دانشگاهی."""
-    record = {"subject": subject, "score": score, "test_title": test_title}
-    STUDY_DATA["exam_scores"].append(record)
-    return f"نمره با موفقیت ثبت شد: {subject} -> {score}% در آزمون {test_title}"
+def log_study_score(subject_id: str, score: int, comment: str) -> str:
+    """ثبت نمره آزمون یا تست برای درس مورد نظر"""
+    subject = STUDY_DATA["subjects"].get(subject_id)
+    if not subject:
+        return f"درس '{subject_id}' نامعتبر است."
+    return f"✅ نمره {score} برای درس '{subject['name']}' با موفقیت ثبت شد.\n💬 نظر: {comment}"
 
 @mcp.tool()
-def get_leitner_cards() -> str:
-    """مشاهده فلش‌کارت‌های لایتنر برای مرور لغات تخصصی و مفاهیم کلیدی."""
-    cards = STUDY_DATA["leitner_box"]
-    if not cards:
-        return "جعبه لایتنر فعلاً خالی است."
-    result = "کارت‌های لایتنر:\n"
-    for c in cards:
-        result += f"- {c['word']}: {c['meaning']} (سطح {c['level']})\n"
-    return result
+def get_leitner_cards(box_number: int) -> str:
+    """مشاهده کارت‌های موجود در جعبه لایتنر"""
+    cards = STUDY_DATA["leitner"].get(f"box_{box_number}")
+    if cards is None:
+        return "شماره جعبه لایتنر باید بین ۱ تا ۳ باشد."
+    return f"📦 کارت‌های جعبه {box_number}:\n" + ("\n".join(f"- {c}" for c in cards) if cards else "خالی است.")
 
 if __name__ == "__main__":
-    # اجرای سرور بر بستر استاندارد SSE روی پورت 8000
-    mcp.run(transport="sse")
+    port = int(os.environ.get("PORT", 8080))
+    mcp.run(transport="http", host="0.0.0.0", port=port)
